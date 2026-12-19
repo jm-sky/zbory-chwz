@@ -336,7 +336,6 @@ async def _test_ai_async(prompt: str, model: str) -> None:
     console.print(f"[dim]AI Enabled:[/dim] {settings.ai.enabled}")
     console.print(f"[dim]OpenRouter Base URL:[/dim] {settings.ai.openrouter_base_url}")
     console.print(f"[dim]API Key:[/dim] {'✓ Configured' if settings.ai.openrouter_api_key else '✗ Missing'}")
-    console.print(f"[dim]Cache Enabled:[/dim] {settings.ai.cache_enabled}")
     console.print(f"[dim]Model:[/dim] {model}")
     console.print(f"[dim]Prompt:[/dim] {prompt[:80]}{'...' if len(prompt) > 80 else ''}")
     console.print()

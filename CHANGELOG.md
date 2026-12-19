@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accounts created from a service assignment joined the CHWZ organizational tenant instead of the congregation; the org tenant no longer appears as a fake "CHWZ" draft on the list (#041 Bug 2)
 - Pastors can edit their own church; anonymous page loads no longer hang on refresh-401
 - Backend test suite green again (ACL-era test seeds updated)
+- Sentry was silently disabled with sentry-sdk 3.x (removed `init`/integration options, `push_scope`); updated to the 3.x API with PII collection off, dependency pinned to `>=3.1,<4`
+- CLI `test ai` crashed on a non-existent `cache_enabled` setting
+- Backend `mypy` clean (0 errors; was 41)
 
 ### Security
 - Fail closed on 2FA enforcement in token verification; backup codes normalized before mark-used

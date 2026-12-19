@@ -90,14 +90,21 @@ def init_sentry() -> None:
             environment=settings.sentry.environment or settings.app.environment.value,
             release=settings.sentry.release or settings.app.version,
             traces_sample_rate=settings.sentry.traces_sample_rate,
-            profiles_sample_rate=settings.sentry.profiles_sample_rate,
+            # sentry-sdk 3.x: transaction-based profiling (`profiles_sample_rate`)
+            # was replaced by continuous profiling tied to sampled traces.
+            profile_session_sample_rate=settings.sentry.profiles_sample_rate,
+            profile_lifecycle="trace",
             integrations=[
-                FastApiIntegration(transaction_style="endpoint"),
+                # 3.x always names transactions after the route path (e.g. /api/congregations/{tenant_id});
+                # the 2.x `transaction_style` option no longer exists.
+                FastApiIntegration(),
                 SqlalchemyIntegration(),
                 LoggingIntegration(level=None, event_level=logging.ERROR),
             ],
-            # Set user context in middleware or route handlers
-            send_default_pii=False,  # Don't send PII by default
+            # Don't send PII (replaces 2.x `send_default_pii=False`): no user
+            # identity, cookies (auth tokens), request bodies or SQL parameters
+            # (congregation contacts and addresses).
+            data_collection={"user_info": False, "cookies": {"mode": "off"}, "http_bodies": [], "database_query_data": False},
             before_send=before_send,  # Filter out expected errors
         )
     except ImportError:
@@ -253,7 +260,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             try:
                 import sentry_sdk
 
-                with sentry_sdk.push_scope() as scope:
+                with sentry_sdk.new_scope() as scope:
                     scope.set_context(
                         "request",
                         {

@@ -4,7 +4,10 @@ This seeder creates initial congregation data for development/testing.
 Includes data scraped from chwz.info.pl/lista-zborow/ with status "need_verification".
 """
 
-CONGREGATIONS = [
+from typing import Any
+
+# Heterogeneous nested seed records (address, service_times, service_contact…).
+CONGREGATIONS: list[dict[str, Any]] = [
     {
         "name": "Zbór Warszawa I",
         "description": "Zbór Warszawa I - chwz.waw.pl",
