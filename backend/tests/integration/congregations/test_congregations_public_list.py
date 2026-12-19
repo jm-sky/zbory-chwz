@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 os.environ.setdefault("ENVIRONMENT", "test")
@@ -22,7 +23,7 @@ os.environ.setdefault("DATABASE_MAX_OVERFLOW", "0")
 from app.common.id_utils import generate_id
 from app.core.database import Base, get_db
 from app.modules.auth.db_models import UserDB
-from app.modules.auth.dependencies import get_optional_current_user
+from app.modules.auth.dependencies import get_current_user, get_optional_current_user
 from app.modules.auth.models import User
 from app.modules.churches.db_models import (
     BranchDB,
@@ -336,3 +337,181 @@ async def test_draft_congregation_visible_for_member_of_that_tenant(client) -> N
         assert items["ZBÓR ROBOCZY"]["status"] == "draft"
     finally:
         app.dependency_overrides.pop(get_optional_current_user, None)
+
+
+# --- Address status <-> churches.visibility sync (issue 043) ---
+
+FLOW = "church-flow"
+FLOW_NAME = "ZBÓR PRZEPŁYWOWY"
+
+
+@pytest_asyncio.fixture
+async def flow():
+    """Client plus session factory, with an extra hidden/draft congregation."""
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def override_get_db():
+        async with session_factory() as session:
+            try:
+                yield session
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                raise
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = _owner
+
+    async with session_factory() as session:
+        await _seed(session)
+        now = datetime.now(UTC)
+        community_id = (await session.execute(select(CommunityDB.id))).scalar_one()
+        session.add_all(
+            [
+                TenantDB(id=FLOW, name=FLOW_NAME, status="draft", owner_id=OWNER_ID, created_at=now),
+                ChurchDB(id=FLOW, community_id=community_id, tenant_id=FLOW, name=FLOW_NAME, visibility="hidden", created_at=now),
+                CongregationAddressDB(id=generate_id(), tenant_id=FLOW, city="Łódź", country="PL", status="draft", created_at=now, updated_at=now),
+            ]
+        )
+        await session.commit()
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as http_client:
+        yield http_client, session_factory
+
+    app.dependency_overrides.clear()
+    await engine.dispose()
+
+
+async def _list_as(client: AsyncClient, user: User | None) -> dict[str, dict]:
+    if user is None:
+        app.dependency_overrides.pop(get_optional_current_user, None)
+    else:
+        app.dependency_overrides[get_optional_current_user] = lambda: user
+    try:
+        return await _detailed(client)
+    finally:
+        app.dependency_overrides.pop(get_optional_current_user, None)
+
+
+async def _patch_status(client: AsyncClient, status: str) -> None:
+    response = await client.patch(f"/api/congregations/{FLOW}/address", json={"status": status})
+    assert response.status_code == 200, response.text
+
+
+async def _church_visibility(session_factory, tenant_id: str) -> str:
+    async with session_factory() as session:
+        return (await session.execute(select(ChurchDB.visibility).where(ChurchDB.id == tenant_id))).scalar_one()
+
+
+@pytest.mark.asyncio
+async def test_draft_to_published_via_patch_shows_on_guest_list(flow) -> None:
+    client, session_factory = flow
+    assert FLOW_NAME not in await _list_as(client, None)
+
+    await _patch_status(client, "published")
+
+    assert await _church_visibility(session_factory, FLOW) == "public"
+    guest_items = await _list_as(client, None)
+    assert guest_items[FLOW_NAME]["status"] == "published"
+    assert guest_items[FLOW_NAME]["city"] == "Łódź"
+    admin_items = await _list_as(client, _owner())
+    assert admin_items[FLOW_NAME]["status"] == "published"
+
+
+@pytest.mark.asyncio
+async def test_published_to_draft_returns_200_and_hides_from_guest(flow) -> None:
+    client, session_factory = flow
+    await _patch_status(client, "published")
+    assert FLOW_NAME in await _list_as(client, None)
+
+    await _patch_status(client, "draft")
+
+    assert await _church_visibility(session_factory, FLOW) == "hidden"
+    assert FLOW_NAME not in await _list_as(client, None)
+    admin_items = await _list_as(client, _owner())
+    assert admin_items[FLOW_NAME]["status"] == "draft"
+    assert admin_items[FLOW_NAME]["city"] == "Łódź"
+
+
+@pytest.mark.asyncio
+async def test_published_unverified_keeps_its_status(flow) -> None:
+    client, session_factory = flow
+    await _patch_status(client, "published_unverified")
+
+    assert await _church_visibility(session_factory, FLOW) == "public"
+    guest_items = await _list_as(client, None)
+    assert guest_items[FLOW_NAME]["status"] == "published_unverified"
+
+
+@pytest.mark.asyncio
+async def test_need_verification_is_hidden_but_keeps_status_for_admin(flow) -> None:
+    client, _ = flow
+    await _patch_status(client, "need_verification")
+
+    assert FLOW_NAME not in await _list_as(client, None)
+    admin_items = await _list_as(client, _owner())
+    assert admin_items[FLOW_NAME]["status"] == "need_verification"
+
+
+@pytest.mark.asyncio
+async def test_manual_desync_church_public_address_draft_does_not_500(flow) -> None:
+    client, session_factory = flow
+    async with session_factory() as session:
+        church = await session.get(ChurchDB, FLOW)
+        assert church is not None
+        church.visibility = "public"
+        await session.commit()
+
+    assert FLOW_NAME not in await _list_as(client, None)
+    admin_items = await _list_as(client, _owner())
+    assert admin_items[FLOW_NAME]["status"] == "draft"
+    # The seeded DRAFT congregation is itself desynced (church public, address draft).
+    assert "ZBÓR ROBOCZY" not in await _list_as(client, None)
+
+
+@pytest.mark.asyncio
+async def test_church_public_without_address_does_not_500(flow) -> None:
+    client, session_factory = flow
+    async with session_factory() as session:
+        church = await session.get(ChurchDB, FLOW)
+        assert church is not None
+        church.visibility = "public"
+        address = (await session.execute(select(CongregationAddressDB).where(CongregationAddressDB.tenant_id == FLOW))).scalar_one()
+        await session.delete(address)
+        await session.commit()
+
+    assert FLOW_NAME not in await _list_as(client, None)
+    assert (await _list_as(client, _owner()))[FLOW_NAME]["status"] == "draft"
+
+
+@pytest.mark.asyncio
+async def test_delete_address_removes_congregation_from_public_list(flow) -> None:
+    client, session_factory = flow
+    await _patch_status(client, "published")
+    assert FLOW_NAME in await _list_as(client, None)
+
+    response = await client.delete(f"/api/congregations/{FLOW}/address")
+    assert response.status_code == 204
+
+    assert await _church_visibility(session_factory, FLOW) == "hidden"
+    assert FLOW_NAME not in await _list_as(client, None)
+
+
+@pytest.mark.asyncio
+async def test_post_address_with_published_status_publishes_church(flow) -> None:
+    client, session_factory = flow
+    await client.delete(f"/api/congregations/{FLOW}/address")
+
+    response = await client.post(
+        f"/api/congregations/{FLOW}/address",
+        json={"city": "Łódź", "country": "PL", "status": "published"},
+    )
+    assert response.status_code == 201, response.text
+
+    assert await _church_visibility(session_factory, FLOW) == "public"
+    assert (await _list_as(client, None))[FLOW_NAME]["status"] == "published"

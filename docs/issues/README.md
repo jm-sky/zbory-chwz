@@ -52,5 +52,6 @@ Błędy, usprawnienia i backporty ze wspólnego core — śledzone lokalnie.
 | 040 | [2026-07-22--040--oauth-session-and-state-backport.md](2026-07-22--040--oauth-session-and-state-backport.md) | Backport: OAuth session/jti/tv/2FA + CSRF state store (gear-stack 036+037) | `done` |
 | 041 | [2026-07-27--041--change-log-and-tenant-membership-bugs.md](2026-07-27--041--change-log-and-tenant-membership-bugs.md) | Zastane błędy: change-log `NameError` (done) + `_ensure_tenant_membership` do złego tenanta | `in progress` |
 | 042 | [2026-08-01--042--congregation-list-stale-after-edit.md](2026-08-01--042--congregation-list-stale-after-edit.md) | Lista zborów stale po edycji — query key + PWA NetworkOnly | `done` |
+| 043 | [2026-12-19--043--list-status-desync-church-visibility.md](2026-12-19--043--list-status-desync-church-visibility.md) | Lista zborów pokazuje stary status — desync `churches.visibility` ↔ `address.status` | `done` |
 
 When adding a new issue: pick next `NNN`, create `YYYY-MM-DD--NNN--slug.md`, add a row here.
