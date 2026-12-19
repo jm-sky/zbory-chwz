@@ -9,6 +9,10 @@ from app.core.limiter import rate_limit
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.auth.models import User
 from app.modules.churches.acl_service import AclService, get_acl_service
+from app.modules.churches.visibility_sync import (
+    apply_tenant_status_to_address,
+    sync_church_visibility_from_address,
+)
 from app.modules.congregations.db_models import CongregationAddressDB, decode_coordinate
 from app.modules.congregations.email_import_db_models import CongregationChangeLogDB
 from app.modules.congregations.field_diff import (
@@ -154,6 +158,8 @@ async def update_congregation(
         tenant.description = payload.description
     if payload.status is not None:
         tenant.status = payload.status
+        await tenant_repo.db.flush()
+        await apply_tenant_status_to_address(tenant_repo.db, tenant_id, payload.status)
 
     await tenant_repo.db.commit()
     await tenant_repo.db.refresh(tenant)
@@ -327,6 +333,8 @@ async def update_address(
 
     address.updated_at = datetime.now(UTC)
 
+    await repo.db.flush()
+    await sync_church_visibility_from_address(repo.db, tenant_id)
     await repo.db.commit()
     await repo.db.refresh(address)
 

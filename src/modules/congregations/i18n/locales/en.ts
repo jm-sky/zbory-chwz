@@ -170,7 +170,7 @@ export const congregationsEn = {
         geocodeSuccess: 'Coordinates have been filled in',
         geocodeNotFound: 'No coordinates found for this address',
         geocodeError: 'Failed to geocode address',
-        status: 'Address Status',
+        status: 'Publication status',
         saveSuccess: 'Address has been saved',
         saveError: 'Failed to save address',
       },

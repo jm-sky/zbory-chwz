@@ -45,7 +45,7 @@ class UserGrantSnapshot:
         return json.dumps(payload)
 
     @classmethod
-    def from_json(cls, raw: str) -> UserGrantSnapshot:
+    def from_json(cls, raw: str | bytes) -> UserGrantSnapshot:
         data = json.loads(raw)
         role_grants: dict[Scope, set[str]] = {}
         for item in data.get("role_grants", []):

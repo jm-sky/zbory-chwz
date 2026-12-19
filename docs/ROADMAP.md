@@ -107,7 +107,7 @@ Import zborów i osób z Google Contacts do bazy (admin/owner, filtr tekstowy �
 
 ### Platforma zborów — hierarchia, ACL, publiczne URL
 
-🔄 **Status:** Planowane
+🔄 **Status:** W trakcie — hierarchia, ACL, widoczność i governance UI (#006–#008, #010) dowiezione w v1.2.0; publiczne URL `/kraj/miasto/slug` (#009) odłożone
 
 **Opis:**
 Pełna platforma zarządzania zborami CHWZ: hierarchia organizacyjna (wspólnota → rejon → zbór → placówka), rozdzielone role i uprawnienia (ACL), warstwa widoczności oraz publiczne adresy `/kraj/miasto/slug-zboru`.
@@ -123,4 +123,4 @@ Pełna platforma zarządzania zborami CHWZ: hierarchia organizacyjna (wspólnota
 
 ---
 
-**Ostatnia aktualizacja:** 2026-07-18 (wydanie v1.0.0)
+**Ostatnia aktualizacja:** 2026-12-19 (wydanie v1.2.0)

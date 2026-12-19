@@ -492,7 +492,9 @@ class ChurchRepository:
             await self.db.flush()
 
         person.user_id = user_db.id
-        await self._ensure_tenant_membership(church.tenant_id, user_db.id)
+        # The congregation's tenant shares its id with the church row;
+        # `church.tenant_id` is the CHWZ organizational tenant (issue 041 Bug 2).
+        await self._ensure_tenant_membership(church.id, user_db.id)
 
         role_name = None
         if actor and permission_service:

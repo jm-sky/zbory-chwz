@@ -25,7 +25,7 @@ os.environ.setdefault("DATABASE_MAX_OVERFLOW", "0")
 from app.common.id_utils import generate_id
 from app.core.database import Base, get_db
 from app.modules.auth.db_models import UserDB
-from app.modules.auth.dependencies import get_current_user
+from app.modules.auth.dependencies import get_current_user, get_optional_current_user
 from app.modules.auth.models import User
 from app.modules.churches.acl_models import UserRoleAssignmentDB
 from app.modules.churches.acl_seed import ensure_acl_roles
@@ -36,6 +36,7 @@ from app.modules.churches.db_models import (
     ServiceAssignmentDB,
     ServiceTypeDB,
 )
+from app.modules.churches.seed_data import CHWZ_ORG_TENANT_NAME
 from app.modules.congregations.db_models import CongregationAddressDB
 from app.modules.tenants.db_models import TenantDB, TenantMembershipDB
 from main import app
@@ -467,3 +468,44 @@ async def test_patch_service_assignment_sort_order(ctx) -> None:
     )
     assert patch_response.status_code == 200
     assert patch_response.json()["sortOrder"] == 5
+
+
+@pytest.mark.asyncio
+async def test_created_account_joins_the_congregation_tenant_not_the_org_tenant(ctx) -> None:
+    """Issue 041 Bug 2: churches point at the CHWZ org tenant via `tenant_id`
+    (backfill/provisioning); the congregation's own tenant is `church.id`."""
+    client, ids, login, session_factory = ctx
+    org_tenant_id = generate_id()
+    async with session_factory() as session:
+        session.add(TenantDB(id=org_tenant_id, name=CHWZ_ORG_TENANT_NAME, status="published", owner_id=MEMBER_ID, created_at=datetime.now(UTC)))
+        church_a = await session.get(ChurchDB, CHURCH_A)
+        assert church_a is not None
+        church_a.tenant_id = org_tenant_id
+        await session.commit()
+
+    login(_api_user("user-admin", is_admin=True))
+    response = await client.post(
+        f"/api/churches/{CHURCH_A}/service-assignments",
+        json={
+            "firstName": "Nowy",
+            "lastName": "Diakon",
+            "email": "nowy.diakon@example.com",
+            "serviceTypeId": ids["service_type"],
+            "createAccount": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+
+    async with session_factory() as session:
+        user = (await session.execute(select(UserDB).where(UserDB.email == "nowy.diakon@example.com"))).scalar_one()
+        tenant_ids = set((await session.execute(select(TenantMembershipDB.tenant_id).where(TenantMembershipDB.user_id == user.id))).scalars().all())
+    assert tenant_ids == {CHURCH_A}
+
+    # The org tenant never shows up as a (draft) congregation on the list.
+    app.dependency_overrides[get_optional_current_user] = lambda: _api_user("user-admin", is_admin=True)
+    try:
+        listing = await client.get("/api/congregations/detailed")
+    finally:
+        app.dependency_overrides.pop(get_optional_current_user, None)
+    assert listing.status_code == 200
+    assert CHWZ_ORG_TENANT_NAME not in {item["name"] for item in listing.json()["congregations"]}

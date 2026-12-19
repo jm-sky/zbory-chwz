@@ -9,6 +9,7 @@ from app.modules.auth.dependencies import CurrentUser, OptionalCurrentUser
 from app.modules.auth.models import User
 from app.modules.churches.acl_service import AclService, get_acl_service
 from app.modules.churches.repositories import ChurchRepository, get_church_repository
+from app.modules.churches.seed_data import CHWZ_ORG_TENANT_NAME
 from app.modules.churches.visibility import VisibilityService
 from app.modules.congregations.db_models import decode_coordinate
 from app.modules.congregations.repositories import (
@@ -208,13 +209,14 @@ async def _build_published_congregations(
     regional bishop may have it for some churches and not others.
     """
     all_tenants = await repo.list_all()
+    addresses = await congregation_repo.get_addresses_by_status(PUBLIC_ADDRESS_STATUSES)
     published: list[TenantDB] = []
     for tenant in all_tenants:
         church = await church_repo.get_church_by_id(tenant.id)
-        if church and church.visibility == "public":
+        # A tenant without a public address (data desync) is not listed as published.
+        if church and church.visibility == "public" and tenant.id in addresses:
             published.append(tenant)
 
-    addresses = await congregation_repo.get_addresses_by_status(PUBLIC_ADDRESS_STATUSES)
     tenant_ids = [tenant.id for tenant in published]
 
     service_times_by_tenant = await congregation_repo.get_service_times_for_tenants(tenant_ids)
@@ -223,7 +225,7 @@ async def _build_published_congregations(
 
     congregations: list[PublicCongregationResponse] = []
     for tenant in published:
-        address = addresses.get(tenant.id)
+        address = addresses[tenant.id]  # published tenants always have a public address
         service_times = [{"day": st.day, "time": st.time, "description": st.description} for st in service_times_by_tenant.get(tenant.id, [])[:MAX_PUBLIC_SERVICE_TIMES]]
 
         tenant_has_pastoral_access = has_pastoral_access
@@ -318,6 +320,8 @@ async def list_congregations_detailed(
     is_admin = current_user is not None and (current_user.isAdmin or current_user.isOwner)
 
     memberships = await repo.list_for_user(current_user.id) if (current_user is not None and not is_admin) else []
+    # The CHWZ organizational tenant backs the church hierarchy; it is not a congregation.
+    memberships = [(tenant, membership) for tenant, membership in memberships if tenant.name != CHWZ_ORG_TENANT_NAME]
     membership_roles = {tenant.id: membership.role for tenant, membership in memberships}
 
     congregations = await _build_published_congregations(
@@ -329,7 +333,7 @@ async def list_congregations_detailed(
         current_user=current_user,
         membership_roles=membership_roles,
     )
-    all_tenants = await repo.list_all()
+    all_tenants = [tenant for tenant in await repo.list_all() if tenant.name != CHWZ_ORG_TENANT_NAME]
     published_ids = {congregation.id for congregation in congregations}
 
     if current_user is not None:
@@ -340,7 +344,7 @@ async def list_congregations_detailed(
             draft_pairs = [(tenant, membership) for tenant, membership in memberships if tenant.id not in published_ids]
 
         if draft_pairs:
-            draft_addresses = await congregation_repo.get_addresses_by_status(("draft",))
+            draft_addresses = await congregation_repo.get_addresses_for_tenants([tenant.id for tenant, _ in draft_pairs])
             for tenant, membership in draft_pairs:
                 address = draft_addresses.get(tenant.id)
                 congregations.append(
@@ -348,7 +352,7 @@ async def list_congregations_detailed(
                         id=tenant.id,
                         name=tenant.name,
                         description=tenant.description,
-                        status="draft",
+                        status=address.status if address else "draft",
                         createdAt=tenant.created_at,
                         type="church",
                         role=membership.role if membership else None,

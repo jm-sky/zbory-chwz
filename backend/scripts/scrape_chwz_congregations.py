@@ -7,6 +7,7 @@ and formats it for the seeder with status 'need_verification'.
 
 import re
 from pathlib import Path
+from typing import Any
 
 import requests
 from bs4 import BeautifulSoup
@@ -153,7 +154,7 @@ def scrape_congregations() -> list[dict]:
 
     congregations = []
     current_name = None
-    current_data = {}
+    current_data: dict[str, Any] = {}
 
     # Process all elements in order
     for element in entry_content.find_all(["p", "hr", "div"], recursive=False):
@@ -241,7 +242,7 @@ def scrape_congregations() -> list[dict]:
                         current_data["website"] = website
                     continue
 
-        elif element.name == "div" and "wp-block-columns" in element.get("class", []):
+        elif element.name == "div" and "wp-block-columns" in (element.get("class") or []):
             # This is a columns container - process columns separately
             columns = element.find_all("div", class_="wp-block-column")
             for col in columns:
@@ -422,7 +423,7 @@ def format_for_seeder(congregations: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def main():
+def main() -> None:
     """Main function."""
     print("Scraping congregation data from chwz.info.pl...")
 

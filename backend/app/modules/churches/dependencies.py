@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Annotated
+from collections.abc import Callable, Coroutine
+from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException, Request, status
 
@@ -39,7 +39,7 @@ def RequirePermission(
     *,
     param: str = "church_id",
     scope_type: str = "church",
-) -> Callable[..., User]:
+) -> Callable[..., Coroutine[Any, Any, User]]:
     async def _dependency(
         request: Request,
         current_user: CurrentUser,

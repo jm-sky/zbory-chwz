@@ -24,6 +24,7 @@ from app.modules.churches.db_models import PersonDB, ServiceAssignmentDB, Servic
 from app.modules.congregations.db_models import CongregationAddressDB
 from app.modules.tenants.db_models import TenantDB, TenantMembershipDB
 from main import app
+from tests.acl_helpers import seed_church
 
 
 async def _seed_public_congregation(session: AsyncSession) -> str:
@@ -61,6 +62,8 @@ async def _seed_public_congregation(session: AsyncSession) -> str:
             status="published",
         )
     )
+    await session.flush()
+    await seed_church(session, tenant_id, name="Test Congregation")
     session.add(
         ServiceTypeDB(
             id=pastor_type_id,
@@ -246,6 +249,8 @@ async def _seed_flipped_sort_order(session: AsyncSession) -> str:
             status="published",
         )
     )
+    await session.flush()
+    await seed_church(session, tenant_id, name="Flip Congregation")
     session.add(
         ServiceTypeDB(
             id=pastor_type_id,
