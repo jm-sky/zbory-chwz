@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.id_utils import generate_id
 from app.core.database import get_db
+from app.modules.churches.visibility_sync import sync_church_visibility_from_address
 from app.modules.congregations.db_models import (
     CongregationAddressDB,
     CongregationServiceTimeDB,
@@ -76,6 +77,8 @@ class CongregationRepository:
             existing.geocode_status = geocode_status
             existing.status = status
             existing.updated_at = datetime.now(UTC)
+            await self.db.flush()
+            await sync_church_visibility_from_address(self.db, tenant_id)
             await self.db.commit()
             await self.db.refresh(existing)
             return existing
@@ -97,6 +100,8 @@ class CongregationRepository:
             status=status,
         )
         self.db.add(address)
+        await self.db.flush()
+        await sync_church_visibility_from_address(self.db, tenant_id)
         await self.db.commit()
         await self.db.refresh(address)
         return address
@@ -209,6 +214,8 @@ class CongregationRepository:
         address = await self.get_address_by_tenant_id(tenant_id)
         if address:
             await self.db.delete(address)
+            await self.db.flush()
+            await sync_church_visibility_from_address(self.db, tenant_id)
             await self.db.commit()
 
     # Service times operations
