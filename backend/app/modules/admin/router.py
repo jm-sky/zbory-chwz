@@ -19,6 +19,7 @@ from app.modules.auth.repositories import (
 )
 from app.modules.churches.provisioning import provision_church_for_tenant
 from app.modules.churches.repositories import ChurchRepository, get_church_repository
+from app.modules.churches.visibility_sync import apply_tenant_status_to_address
 from app.modules.congregations.db_models import decode_coordinate
 from app.modules.congregations.repositories import (
     CongregationRepository,
@@ -246,6 +247,8 @@ async def update_tenant_admin(
         tenant.description = payload.description
     if payload.status is not None:
         tenant.status = payload.status
+        await repo.db.flush()
+        await apply_tenant_status_to_address(repo.db, tenant_id, payload.status)
 
     await repo.db.commit()
     await repo.db.refresh(tenant)

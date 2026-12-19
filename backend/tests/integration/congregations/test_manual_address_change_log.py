@@ -28,6 +28,7 @@ from app.modules.congregations.db_models import CongregationAddressDB
 from app.modules.congregations.email_import_db_models import CongregationChangeLogDB
 from app.modules.tenants.db_models import TenantDB, TenantMembershipDB
 from main import app
+from tests.acl_helpers import grant_church_role, seed_church
 
 OWNER_ID = "user-owner"
 TENANT_ID = "tenant-poznan"
@@ -54,6 +55,9 @@ async def _seed(session: AsyncSession) -> None:
         )
     )
     session.add(TenantMembershipDB(tenant_id=TENANT_ID, user_id=OWNER_ID, role="owner"))
+    await session.flush()
+    await seed_church(session, TENANT_ID, name="Zbór w Poznaniu")
+    await grant_church_role(session, OWNER_ID, TENANT_ID)
     await session.commit()
 
 
