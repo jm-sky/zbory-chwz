@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import TypedDict
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,7 +23,18 @@ from app.modules.churches.seed_data import CHWZ_COMMUNITY_SLUG
 
 logger = logging.getLogger(__name__)
 
-BISHOP_SEED: list[dict[str, str | None]] = [
+
+class BishopSeedEntry(TypedDict):
+    email: str
+    first_name: str
+    last_name: str
+    service_slug: str
+    role_name: str
+    # None → community-wide (bishop); otherwise the region the regional bishop serves.
+    region_slug: str | None
+
+
+BISHOP_SEED: list[BishopSeedEntry] = [
     {
         "email": "roman.jawdyk@chwz.org.pl",
         "first_name": "Roman",

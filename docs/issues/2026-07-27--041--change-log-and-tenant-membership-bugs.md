@@ -1,6 +1,6 @@
 # Zastane błędy: `NameError` w change-logu zboru i błędny tenant przy tworzeniu konta
 
-**Status:** `in progress` (Bug 1 done 2026-08-01; Bug 2 still open)
+**Status:** `done` (Bug 1 done 2026-08-01; Bug 2 done 2026-12-19)
 **Created:** 2026-07-27
 **Component:** `backend/app/modules/congregations/router.py`, `backend/app/modules/churches/repositories.py`, `backend/app/modules/churches/backfill.py`
 **Related:** [#010](./2026-07-09--010--church-governance-actions.md) · [#042](./2026-08-01--042--congregation-list-stale-after-edit.md) · [governance-ui-tasks plan](../plans/2026-07-27--governance-ui-tasks.md) (znalezione przy scopingu G0-G13, poza zakresem tego planu)
@@ -26,28 +26,25 @@ ale **nie wstrzykiwał** `access: TenantAccessChecker`. Każde żądanie → 500
 - [x] UI: `ChangeHistorySection` / `PersonChangeHistorySection` — przy residualnym błędzie chować
   sekcję bez czerwonego toastu (historia to UI poboczne)
 
-## Bug 2 — `_ensure_tenant_membership` dopina do złego tenanta
+## Bug 2 — `_ensure_tenant_membership` dopina do złego tenanta — `done` (2026-12-19)
 
-`repositories.py:316`:
+`ChurchRepository._maybe_create_user_and_acl` wołał
+`_ensure_tenant_membership(church.tenant_id, ...)`. Po migracji na hierarchię (`backfill.py`,
+`provisioning.py`) `church.tenant_id` wskazuje na **organizacyjny tenant CHWZ**, a tenant zboru to
+`church.id`. Konto utworzone przy przypisaniu do służby dostawało membership do „CHWZ”.
 
-```python
-await self._ensure_tenant_membership(church.tenant_id, user_db.id)
-```
+`TenantMembershipDB` nadal jest czytany (`TenantRepository.list_for_user`): `role` na liście (przycisk
+„Edytuj”), szkice widoczne dla członka, `canManage` na szczegółach, `/tenants` — więc to nie był martwy kod.
+Skutek widoczny: na liście fałszywy szkic „CHWZ”, brak „Edytuj” przy własnym zborze.
 
-Po migracji na model `Church`/`Region`/`Community` (`backfill.py`), `church.tenant_id` dla
-**każdego** zboru wskazuje na jeden organizacyjny tenant CHWZ (`_get_or_create_org_tenant`,
-`backfill.py:~58-74`), nie na tenant przypisany do tego konkretnego zboru. Efekt: gdy
-`_maybe_create_user_and_acl` tworzy konto dla nowej osoby przy przypisaniu do służby
-(`repositories.py:~290-316`), nowy `TenantMembershipDB` wiąże użytkownika z organizacyjnym
-tenantem CHWZ zamiast z tenantem zboru, w którym faktycznie służy.
+### Fix
 
-- [ ] Ustalić właściwe źródło tenant_id dla nowego membership — czy to w ogóle powinno być
-  `TenantMembershipDB` (legacy model sprzed ACL), czy ACL (`PermissionService` / `user_role_assignments`)
-  już wystarcza i ten insert jest martwym/szkodliwym kodem do usunięcia.
-- [ ] Sprawdzić, czy coś faktycznie czyta `TenantMembershipDB` dla kont tworzonych tą ścieżką —
-  jeśli tak, naprawić `tenant_id`; jeśli nie, rozważyć usunięcie wywołania zamiast łatania.
-- [ ] Test: utworzenie konta przez przypisanie do służby zboru A nie tworzy membership do
-  organizacyjnego tenanta CHWZ ani do zboru B.
+- [x] `_ensure_tenant_membership(church.id, ...)`
+- [x] Lista `/congregations/detailed` pomija organizacyjny tenant `CHWZ` (także dla adminów) — [#044](./2026-12-19--044--list-ignores-tenant-status-writes.md)
+- [x] Migracja `084_fix_service_account_tenant_memberships.py` (idempotentna): membership `member` do
+  org-tenanta → membership do każdego zboru, w którym osoba (po `persons.user_id`) ma przypisanie
+  `scope_type=church`; org membership usuwany. Pozostałe membershipy bez zmian.
+- [x] Test: `test_congregations_authz.py::test_created_account_joins_the_congregation_tenant_not_the_org_tenant`
 
 ## Poza zakresem
 

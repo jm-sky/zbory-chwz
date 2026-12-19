@@ -515,3 +515,76 @@ async def test_post_address_with_published_status_publishes_church(flow) -> None
 
     assert await _church_visibility(session_factory, FLOW) == "public"
     assert (await _list_as(client, None))[FLOW_NAME]["status"] == "published"
+
+
+# --- Legacy tenants.status writes reach the list (unpublish, admin publish) ---
+
+
+async def _tenant_and_address_status(session_factory, tenant_id: str) -> tuple[str | None, str]:
+    async with session_factory() as session:
+        tenant_status = (await session.execute(select(TenantDB.status).where(TenantDB.id == tenant_id))).scalar_one()
+        address_status = (await session.execute(select(CongregationAddressDB.status).where(CongregationAddressDB.tenant_id == tenant_id))).scalar_one()
+        return tenant_status, address_status
+
+
+@pytest.mark.asyncio
+async def test_unpublish_from_list_removes_congregation_from_guest_list(flow) -> None:
+    """The list's "unpublish" action PATCHes the tenant status only."""
+    client, session_factory = flow
+    assert "ZBÓR WE WROCŁAWIU" in await _list_as(client, None)
+
+    response = await client.patch(f"/api/congregations/{WROCLAW}", json={"status": "draft"})
+    assert response.status_code == 200, response.text
+
+    assert await _tenant_and_address_status(session_factory, WROCLAW) == ("draft", "draft")
+    assert await _church_visibility(session_factory, WROCLAW) == "hidden"
+    guest_items = await _list_as(client, None)
+    assert "ZBÓR WE WROCŁAWIU" not in guest_items
+    assert "Placówka Psie Pole" not in guest_items
+    owner_items = await _list_as(client, _owner())
+    assert owner_items["ZBÓR WE WROCŁAWIU"]["status"] == "draft"
+
+
+@pytest.mark.asyncio
+async def test_tenant_status_publish_shows_on_guest_list(flow) -> None:
+    client, session_factory = flow
+
+    response = await client.patch(f"/api/congregations/{FLOW}", json={"status": "published_unverified"})
+    assert response.status_code == 200, response.text
+
+    assert await _tenant_and_address_status(session_factory, FLOW) == ("published_unverified", "published_unverified")
+    guest_items = await _list_as(client, None)
+    assert guest_items[FLOW_NAME]["status"] == "published_unverified"
+
+
+@pytest.mark.asyncio
+async def test_admin_publish_and_unpublish_reach_the_list(flow) -> None:
+    client, _ = flow
+
+    response = await client.patch(f"/api/admin/tenants/{FLOW}", json={"status": "published"})
+    assert response.status_code == 200, response.text
+    assert (await _list_as(client, None))[FLOW_NAME]["status"] == "published"
+
+    response = await client.patch(f"/api/admin/tenants/{FLOW}", json={"status": "draft"})
+    assert response.status_code == 200, response.text
+    assert FLOW_NAME not in await _list_as(client, None)
+
+
+@pytest.mark.asyncio
+async def test_need_verification_tenant_status_leaves_address_alone(flow) -> None:
+    client, session_factory = flow
+
+    response = await client.patch(f"/api/congregations/{WROCLAW}", json={"status": "need_verification"})
+    assert response.status_code == 200, response.text
+
+    assert await _tenant_and_address_status(session_factory, WROCLAW) == ("need_verification", "published")
+    assert "ZBÓR WE WROCŁAWIU" in await _list_as(client, None)
+
+
+@pytest.mark.asyncio
+async def test_address_status_change_is_mirrored_onto_tenant_status(flow) -> None:
+    client, session_factory = flow
+
+    await _patch_status(client, "published")
+
+    assert await _tenant_and_address_status(session_factory, FLOW) == ("published", "published")

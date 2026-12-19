@@ -21,6 +21,7 @@ from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.models import User
 from app.modules.tenants.db_models import TenantDB, TenantMembershipDB
 from main import app
+from tests.acl_helpers import grant_church_role, seed_church
 
 MEMBER_ID = "user-member"
 CHURCH_ID = "church-service-times"
@@ -50,6 +51,9 @@ async def _seed(session: AsyncSession) -> None:
             )
         )
         session.add(TenantMembershipDB(tenant_id=church_id, user_id=MEMBER_ID, role="member"))
+        await session.flush()
+        await seed_church(session, church_id, name="Zbor Testowy")
+        await grant_church_role(session, MEMBER_ID, church_id)
     await session.commit()
 
 

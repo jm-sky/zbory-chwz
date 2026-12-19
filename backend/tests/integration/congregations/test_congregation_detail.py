@@ -20,7 +20,6 @@ from app.core.database import Base, get_db
 from app.modules.auth.db_models import UserDB
 from app.modules.auth.dependencies import get_optional_current_user
 from app.modules.auth.models import User
-from app.modules.churches.acl_models import RoleDB, UserRoleAssignmentDB
 from app.modules.churches.db_models import (
     BranchDB,
     ChurchDB,
@@ -35,6 +34,7 @@ from app.modules.congregations.db_models import (
 )
 from app.modules.tenants.db_models import TenantDB, TenantMembershipDB
 from main import app
+from tests.acl_helpers import grant_church_role
 
 PUBLISHED_ID = "church-published"
 DRAFT_ID = "church-draft"
@@ -251,18 +251,10 @@ async def _seed(session: AsyncSession) -> None:
         )
     )
 
-    pastor_role = RoleDB(id=generate_id(), name="pastor", scope_type="church")
-    session.add(pastor_role)
+    # PermissionService resolves church.view_pastoral from the seeded role's
+    # permissions, so a bare RoleDB row without permissions is not enough.
     await session.flush()
-    session.add(
-        UserRoleAssignmentDB(
-            id=generate_id(),
-            user_id=PASTOR_ID,
-            role_id=pastor_role.id,
-            scope_type="church",
-            scope_id=PUBLISHED_ID,
-        )
-    )
+    await grant_church_role(session, PASTOR_ID, PUBLISHED_ID, role="pastor")
 
     await session.commit()
 

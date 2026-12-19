@@ -13,6 +13,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.0] - 2026-12-19
+
+### Added
+- Hierarchical ACL: `PermissionService`, role seeds (bishop, regional bishop, pastor, deacon, branch responsible) and enforcement on congregation endpoints
+- Visibility layer (public / authenticated / pastors) on congregation data
+- Governance UI (G0–G13): invite flow, role-granting screen, exception picker, ACL audit log; full admin/owner scopes with elevated marking
+- Double-submit CSRF protection; refresh tokens moved to HttpOnly cookies
+- CLI `users approve` to activate accounts awaiting approval
+- Migration `084` repairing memberships of accounts created from service assignments
+
+### Changed
+- Congregation edit form has a single "Publication status" field (the status shown on the list) instead of two separate status fields
+
+### Fixed
+- Main congregation list did not reflect "Unpublish" (list), admin publish/unpublish or the basic-info status — tenant status writes now reach the address status and church visibility (#044)
+- List showed a stale status after address status changes — `churches.visibility` kept in sync, migration `083` (#043)
+- Stale congregation list after edit (query keys, PWA cache) and change-log 500 (#041 Bug 1, #042)
+- Accounts created from a service assignment joined the CHWZ organizational tenant instead of the congregation; the org tenant no longer appears as a fake "CHWZ" draft on the list (#041 Bug 2)
+- Pastors can edit their own church; anonymous page loads no longer hang on refresh-401
+- Backend test suite green again (ACL-era test seeds updated)
+- Sentry was silently disabled with sentry-sdk 3.x (removed `init`/integration options, `push_scope`); updated to the 3.x API with PII collection off, dependency pinned to `>=3.1,<4`
+- CLI `test ai` crashed on a non-existent `cache_enabled` setting
+- Backend `mypy` clean (0 errors; was 41)
+
+### Security
+- Fail closed on 2FA enforcement in token verification; backup codes normalized before mark-used
+- Stop double-issuing the `csrf_token` cookie; postcss / brace-expansion dependency overrides
+
+---
+
 ## [1.1.0] - 2026-07-23
 
 ### Added

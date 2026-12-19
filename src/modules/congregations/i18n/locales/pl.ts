@@ -170,7 +170,7 @@ export const congregationsPl = {
         geocodeSuccess: 'Współrzędne zostały uzupełnione',
         geocodeNotFound: 'Nie znaleziono współrzędnych dla tego adresu',
         geocodeError: 'Nie udało się geokodować adresu',
-        status: 'Status adresu',
+        status: 'Status publikacji',
         saveSuccess: 'Adres został zapisany',
         saveError: 'Nie udało się zapisać adresu',
       },

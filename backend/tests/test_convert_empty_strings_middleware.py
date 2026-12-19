@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.testclient import TestClient
 from starlette.responses import JSONResponse
 
@@ -11,6 +11,16 @@ from app.core.convert_empty_strings_middleware import (
     ConvertEmptyStringsToNoneMiddleware,
     _convert_empty_strings_to_none,
 )
+
+
+def _parse_json_body(body: bytes) -> object:
+    """Parse like a real (Pydantic) endpoint would: a bad body is a 422, not a 500."""
+    if not body:
+        return {}
+    try:
+        return json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid JSON body") from exc
 
 
 @pytest.fixture
@@ -22,21 +32,21 @@ def test_app() -> FastAPI:
     async def test_endpoint(request: Request) -> JSONResponse:
         """Test endpoint that returns the request body."""
         body = await request.body()
-        data = json.loads(body) if body else {}
+        data = _parse_json_body(body)
         return JSONResponse(content={"received": data})
 
     @app.put("/test")
     async def test_put_endpoint(request: Request) -> JSONResponse:
         """Test PUT endpoint."""
         body = await request.body()
-        data = json.loads(body) if body else {}
+        data = _parse_json_body(body)
         return JSONResponse(content={"received": data})
 
     @app.patch("/test")
     async def test_patch_endpoint(request: Request) -> JSONResponse:
         """Test PATCH endpoint."""
         body = await request.body()
-        data = json.loads(body) if body else {}
+        data = _parse_json_body(body)
         return JSONResponse(content={"received": data})
 
     @app.get("/test")
@@ -182,7 +192,7 @@ class TestConvertEmptyStringsToNoneMiddleware:
         )
         # Should return error, but not crash
         assert response.status_code in (
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             status.HTTP_400_BAD_REQUEST,
         )
 
@@ -203,7 +213,7 @@ class TestConvertEmptyStringsToNoneMiddleware:
         )
         # Should return error because endpoint expects JSON
         assert response.status_code in (
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             status.HTTP_400_BAD_REQUEST,
         )
 

@@ -64,7 +64,6 @@ const formSchema = z.object({
   // Basic info
   name: z.string().min(1, t('congregations.edit.nameRequired', 'Nazwa jest wymagana')),
   description: z.string().optional(),
-  status: z.enum(['draft', 'published', 'published_unverified', 'need_verification']),
   // Address
   street: z.string().nullable().optional(),
   city: z.string().min(1, t('congregations.edit.address.cityRequired', 'Miasto jest wymagane')),
@@ -85,7 +84,6 @@ const form = useForm({
   initialValues: {
     name: '',
     description: '',
-    status: 'draft' as const,
     street: null,
     city: '',
     postal_code: null,
@@ -246,7 +244,6 @@ async function loadCongregation() {
     form.setValues({
       name: tenant.name,
       description: tenant.description || '',
-      status: (tenant.status || 'draft') as 'draft' | 'published' | 'published_unverified' | 'need_verification',
       street: congregationFull.value.address?.street ?? null,
       city: congregationFull.value.address?.city ?? '',
       postal_code: congregationFull.value.address?.postal_code ?? null,
@@ -308,7 +305,6 @@ const saveBasicInfo = form.handleSubmit(async (values) => {
     await congregationApiService.updateCongregation(congregationId, {
       name: values.name,
       description: values.description,
-      status: values.status,
     })
     await persistAddress(values)
     toast.success(t('congregations.edit.basicInfo.saveSuccess', 'Podstawowe informacje zostały zapisane'))
@@ -454,36 +450,6 @@ onMounted(() => {
                     v-bind="componentField"
                   />
                 </FormControl>
-                <FormMessage />
-              </FormItem>
-            </FormField>
-
-            <FormField v-slot="{ componentField }" name="status">
-              <FormItem>
-                <FormLabel>
-                  {{ t('congregations.edit.basicInfo.status', 'Status') }}
-                </FormLabel>
-                <Select v-bind="componentField">
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="draft">
-                      {{ t('congregations.status.draft', 'Szkic') }}
-                    </SelectItem>
-                    <SelectItem value="published">
-                      {{ t('congregations.status.published', 'Opublikowany') }}
-                    </SelectItem>
-                    <SelectItem value="published_unverified">
-                      {{ t('congregations.status.publishedUnverified', 'Opublikowany (niezweryfikowany)') }}
-                    </SelectItem>
-                    <SelectItem value="need_verification">
-                      {{ t('congregations.status.needVerification', 'Wymaga weryfikacji') }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
                 <FormMessage />
               </FormItem>
             </FormField>
@@ -700,7 +666,7 @@ onMounted(() => {
             <FormField v-slot="{ componentField }" name="address_status">
               <FormItem>
                 <FormLabel>
-                  {{ t('congregations.edit.address.status', 'Status adresu') }}
+                  {{ t('congregations.edit.address.status', 'Status publikacji') }}
                 </FormLabel>
                 <Select v-bind="componentField">
                   <FormControl>

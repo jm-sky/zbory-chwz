@@ -537,25 +537,25 @@ async def _seed_congregations(db: "AsyncSession") -> None:
             else:
                 full_description = f"Website: {website}"
 
-        # Find or create owner user
-        owner = await user_repo.get_user_by_email(owner_email)
-        if owner is None:
+        # Find or create owner user (only the id is needed below)
+        existing_owner = await user_repo.get_user_by_email(owner_email)
+        if existing_owner is None:
             console.print(f"[yellow]Creating user for owner: {owner_email}[/yellow]")
             # Create user with a temporary password (should be changed)
             # Note: This creates an unverified user - in production, use proper user creation flow
             owner_id = generate_id()
-            owner = UserDB(
+            new_owner = UserDB(
                 id=owner_id,
                 email=owner_email,
                 name=owner_name,
                 is_active=True,
                 is_email_verified=False,  # User should verify email
             )
-            db.add(owner)
+            db.add(new_owner)
             await db.commit()
-            await db.refresh(owner)
             console.print(f"[green]  Created user: {owner_name} ({owner_email})[/green]")
         else:
+            owner_id = existing_owner.id
             console.print(f"[cyan]  Using existing user: {owner_name} ({owner_email})[/cyan]")
 
         # Check if tenant already exists by name
@@ -572,7 +572,7 @@ async def _seed_congregations(db: "AsyncSession") -> None:
         if existing_tenant:
             # Update existing tenant
             existing_tenant.description = full_description
-            existing_tenant.owner_id = owner.id
+            existing_tenant.owner_id = owner_id
             existing_tenant.status = status
             tenant_id = existing_tenant.id
             tenant_record = existing_tenant
@@ -585,7 +585,7 @@ async def _seed_congregations(db: "AsyncSession") -> None:
                 id=tenant_id,
                 name=name,
                 description=full_description,
-                owner_id=owner.id,
+                owner_id=owner_id,
                 status=status,
             )
             db.add(tenant)
@@ -594,7 +594,7 @@ async def _seed_congregations(db: "AsyncSession") -> None:
             # Create owner membership
             membership = TenantMembershipDB(
                 tenant_id=tenant_id,
-                user_id=owner.id,
+                user_id=owner_id,
                 role="owner",
             )
             db.add(membership)
@@ -656,7 +656,7 @@ async def _seed_congregations(db: "AsyncSession") -> None:
 
         await ensure_pastor_acl_for_owner(
             db,
-            user_id=owner.id,
+            user_id=owner_id,
             church_id=tenant_id,
         )
 

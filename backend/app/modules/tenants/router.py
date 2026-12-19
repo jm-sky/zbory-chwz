@@ -9,6 +9,7 @@ from app.modules.auth.dependencies import CurrentUser, OptionalCurrentUser
 from app.modules.auth.models import User
 from app.modules.churches.acl_service import AclService, get_acl_service
 from app.modules.churches.repositories import ChurchRepository, get_church_repository
+from app.modules.churches.seed_data import CHWZ_ORG_TENANT_NAME
 from app.modules.churches.visibility import VisibilityService
 from app.modules.congregations.db_models import decode_coordinate
 from app.modules.congregations.repositories import (
@@ -319,6 +320,8 @@ async def list_congregations_detailed(
     is_admin = current_user is not None and (current_user.isAdmin or current_user.isOwner)
 
     memberships = await repo.list_for_user(current_user.id) if (current_user is not None and not is_admin) else []
+    # The CHWZ organizational tenant backs the church hierarchy; it is not a congregation.
+    memberships = [(tenant, membership) for tenant, membership in memberships if tenant.name != CHWZ_ORG_TENANT_NAME]
     membership_roles = {tenant.id: membership.role for tenant, membership in memberships}
 
     congregations = await _build_published_congregations(
@@ -330,7 +333,7 @@ async def list_congregations_detailed(
         current_user=current_user,
         membership_roles=membership_roles,
     )
-    all_tenants = await repo.list_all()
+    all_tenants = [tenant for tenant in await repo.list_all() if tenant.name != CHWZ_ORG_TENANT_NAME]
     published_ids = {congregation.id for congregation in congregations}
 
     if current_user is not None:
