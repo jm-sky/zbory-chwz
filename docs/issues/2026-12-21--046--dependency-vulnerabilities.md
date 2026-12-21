@@ -20,9 +20,18 @@
 | `@vue/server-renderer` | ≥3.5.42 | high (SSR nieużywany) 🟡 |
 | `brace-expansion`, `browserslist`, `nanoid`, `follow-redirects`, `source-map-js` | różne | narzędzia buildu / zależności przechodnie |
 
+## Niepinowane zależności backendu
+
+`backend/requirements.txt` używa `>=` bez górnych granic. Pierwszy przebieg nowego CI (2026-12-21) zainstalował
+FastAPI 0.168.3 / Starlette 1.11.2, podczas gdy lokalny venv ma FastAPI 0.128.0 / Starlette 0.50.0. Nowy FastAPI zmienił
+wewnętrzną reprezentację dołączonych routerów (`app.routes` nie zawiera już ich `APIRoute`). Test strażnika auth został
+na to uodporniony. 🟡 Obraz produkcyjny (`backend/Dockerfile`) instaluje z tego samego pliku, więc przy każdym buildzie
+może dostać inne wersje niż te, na których testowano.
+
 ## Do zrobienia
 
 - [ ] `pnpm update` dla bezpośrednich zależności, `pnpm.overrides` dla przechodnich.
 - [ ] `pnpm build`, `pnpm test:run`, `pnpm test:e2e` po aktualizacji.
 - [ ] Backend: `pip-audit -r backend/requirements.txt` (nie było uruchamiane) ❓
 - [ ] Rozważyć `pnpm audit --prod --audit-level=critical` w CI.
+- [ ] Przypiąć wersje backendu (lock: `pip-compile`/`uv pip compile` → `requirements.lock`), żeby CI i obraz produkcyjny instalowały te same wersje.

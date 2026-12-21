@@ -63,13 +63,21 @@ DUMMY_ID = "01JZZZZZZZZZZZZZZZZZZZZZZZ"
 
 
 def _api_routes() -> list[tuple[str, str]]:
-    pairs: list[tuple[str, str]] = []
+    """All (METHOD, path) pairs under /api.
+
+    FastAPI >= ~0.16x keeps included routers lazily (private ``_IncludedRouter``), so
+    iterating ``app.routes`` no longer sees them. The OpenAPI schema is the stable,
+    version-independent source; the ``APIRoute`` walk is kept on top because it also
+    catches ``include_in_schema=False`` routes on versions where it still works.
+    """
+    pairs: set[tuple[str, str]] = set()
+    for path, operations in app.openapi()["paths"].items():
+        if path.startswith("/api/"):
+            pairs.update((method.upper(), path) for method in operations)
     for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api/"):
-            continue
-        for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
-            pairs.append((method, route.path))
-    return sorted(set(pairs))
+        if isinstance(route, APIRoute) and route.path.startswith("/api/"):
+            pairs.update((method, route.path) for method in route.methods - {"HEAD", "OPTIONS"})
+    return sorted(pairs)
 
 
 ALL_ROUTES = _api_routes()
@@ -93,6 +101,11 @@ async def anon_client() -> AsyncGenerator[AsyncClient, None]:
         yield client
     app.dependency_overrides.pop(get_db, None)
     await engine.dispose()
+
+
+def test_route_discovery_found_the_api() -> None:
+    # Guards against the whole suite silently degrading to zero parametrized cases.
+    assert len(ALL_ROUTES) >= 100, f"only {len(ALL_ROUTES)} /api routes discovered"
 
 
 def test_public_allowlist_has_no_stale_entries() -> None:
