@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from app.core.database import AsyncSessionLocal
 from app.modules.churches.db_models import ChurchDB
 from app.modules.congregations.db_models import CongregationAddressDB
+from app.modules.tenants.db_models import TenantDB  # noqa: F401  (registers tenants table for FKs)
 
 PUBLIC_STATUSES = ("published", "published_unverified")
 
