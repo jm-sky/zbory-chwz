@@ -5,6 +5,7 @@ Ten katalog zawiera dokumentację projektu Zbory CHWZ.
 ## Główne dokumenty
 
 - **[ROADMAP.md](./ROADMAP.md)** — punkt wejścia — przegląd roadmap i statusów funkcji
+- **[AUDITS.md](./AUDITS.md)** — rejestr audytów (audyt, zakres, data, autor)
 
 ## Workflow (issues, plans, reviews, deployment)
 

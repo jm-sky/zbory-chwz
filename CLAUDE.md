@@ -28,7 +28,13 @@ pnpm test             # Run tests in watch mode
 pnpm test:ui          # Run tests with Vitest UI
 pnpm test:run         # Run tests once (CI mode)
 pnpm test:coverage    # Run tests with coverage report
+pnpm test:e2e         # Playwright e2e (e2e/, API mocked via page.route — no backend needed)
+pnpm test:e2e:ui      # Playwright UI mode
 ```
+
+First e2e run: `pnpm exec playwright install chromium`. CI (`.github/workflows/ci.yml`: lint, type-check, vitest, pytest, e2e) runs on push to `develop` and on PRs; `deploy.yml` (push to `main`) reuses it and deploys only when it passes.
+
+Audits are tracked in `docs/AUDITS.md` (audit, scope, date, author).
 
 ### Package Manager
 This project uses **pnpm** (version 10.18.3+). Always use `pnpm` instead of `npm` or `yarn`.
