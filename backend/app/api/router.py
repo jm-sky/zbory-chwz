@@ -8,6 +8,7 @@ from app.core.health_details import build_health_details, verify_health_details_
 # When you add modules using 'fastapi-registry add <module>', the CLI will automatically
 # add the necessary imports and include_router calls here.
 from app.modules.admin.router import router as admin_router
+from app.modules.auth.dependencies import require_admin_or_owner
 from app.modules.auth.router import router as auth_router
 from app.modules.churches.router import router as churches_router
 from app.modules.congregations.import_router import (
@@ -71,8 +72,20 @@ async def health_check_details() -> dict:
 # Register module routers
 api_router.include_router(admin_router)
 api_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
-api_router.include_router(logs_router, prefix="/logs", tags=["Logs", "Monitoring"])
-api_router.include_router(stats_router, prefix="/stats", tags=["Statistics"])
+# Logs and stats expose operational data (tracebacks, user ids, user counts) and allow
+# destructive cleanup — admin/owner only. Router-level so no endpoint can slip through.
+api_router.include_router(
+    logs_router,
+    prefix="/logs",
+    tags=["Logs", "Monitoring"],
+    dependencies=[Depends(require_admin_or_owner)],
+)
+api_router.include_router(
+    stats_router,
+    prefix="/stats",
+    tags=["Statistics"],
+    dependencies=[Depends(require_admin_or_owner)],
+)
 api_router.include_router(users_router, prefix="/users", tags=["Users"])
 api_router.include_router(settings_router, prefix="/me/settings", tags=["Settings"])
 api_router.include_router(tenants_router)

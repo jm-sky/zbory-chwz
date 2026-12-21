@@ -28,7 +28,7 @@ export const congregationRoutes: RouteRecordRaw[] = [
     path: CongregationRoutePaths.edit,
     name: CongregationRouteNames.edit,
     component: () => import('@/modules/congregations/pages/EditCongregationPage.vue'),
-    meta: { layout: 'authenticated', title: 'congregations.edit.title' },
+    meta: { layout: 'authenticated', requiresAuth: true, title: 'congregations.edit.title' },
   },
   {
     path: CongregationRoutePaths.detail,

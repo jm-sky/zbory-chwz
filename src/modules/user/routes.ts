@@ -18,13 +18,13 @@ export const userRoutes: RouteRecordRaw[] = [
     path: UserRoutePaths.profile,
     name: UserRouteNames.profile,
     component: () => import('@/modules/user/pages/ProfileViewPage.vue'),
-    meta: { layout: 'authenticated', title: 'user.profile.title' },
+    meta: { layout: 'authenticated', requiresAuth: true, title: 'user.profile.title' },
   },
   {
     path: UserRoutePaths.profileEdit,
     name: UserRouteNames.profileEdit,
     component: () => import('@/modules/user/pages/ProfileEditPage.vue'),
-    meta: { layout: 'authenticated', title: 'user.edit.title' },
+    meta: { layout: 'authenticated', requiresAuth: true, title: 'user.edit.title' },
   },
   {
     path: UserRoutePaths.publicUserProfile,
