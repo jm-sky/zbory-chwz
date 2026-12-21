@@ -8,6 +8,7 @@
     "playwright.config.*",
     "eslint.config.*",
     "scripts/**/*",
+    "e2e/**/*",
     "backend/app/seeders/**/*.ts"
   ],
   "compilerOptions": {
@@ -18,6 +19,9 @@
     "moduleResolution": "Bundler",
     "resolveJsonModule": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   }
 }

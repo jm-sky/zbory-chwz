@@ -2,6 +2,8 @@
 
 Analizy, przeglądy i audyty — jedna sesja AI na plik, gdzie to ma sens.
 
+**Rejestr audytów** (kto, kiedy, jaki zakres): [../AUDITS.md](../AUDITS.md). Każdy nowy audyt dopisz tam i tutaj.
+
 ## Status values
 
 `todo` · `planned` · `in progress` · `done` · `verification needed`
@@ -21,6 +23,7 @@ Analizy, przeglądy i audyty — jedna sesja AI na plik, gdzie to ma sens.
 | [2026-07-09--query-params-analysis.md](2026-07-09--query-params-analysis.md) | Analiza `returnTo` / `from` | `done` |
 | [2026-07-10--church-platform-review.md](2026-07-10--church-platform-review.md) | Platforma zborów: plan, security, jakość, UX | `done` |
 | [2026-07-21--design-ux-review.md](2026-07-21--design-ux-review.md) | Design & UX (desktop + mobile, screenshots) | `done` |
+| [2026-12-21--general-audit.md](2026-12-21--general-audit.md) | Audyt ogólny: autoryzacja API, guardy, testy, CI, zależności | `done` |
 
 ## Program refaktoru
 

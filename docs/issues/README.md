@@ -54,5 +54,8 @@ Błędy, usprawnienia i backporty ze wspólnego core — śledzone lokalnie.
 | 042 | [2026-08-01--042--congregation-list-stale-after-edit.md](2026-08-01--042--congregation-list-stale-after-edit.md) | Lista zborów stale po edycji — query key + PWA NetworkOnly | `done` |
 | 043 | [2026-12-19--043--list-status-desync-church-visibility.md](2026-12-19--043--list-status-desync-church-visibility.md) | Lista zborów pokazuje stary status — desync `churches.visibility` ↔ `address.status` | `done` |
 | 044 | [2026-12-19--044--list-ignores-tenant-status-writes.md](2026-12-19--044--list-ignores-tenant-status-writes.md) | Lista nie widzi „Cofnij publikację”/statusu tenanta; fałszywy szkic „CHWZ” | `done` |
+| 045 | [2026-12-21--045--congregation-edit-publish-ux.md](2026-12-21--045--congregation-edit-publish-ux.md) | UX edycji i publikacji zboru (temat na później) | `todo` |
+| 046 | [2026-12-21--046--dependency-vulnerabilities.md](2026-12-21--046--dependency-vulnerabilities.md) | Podatności w zależnościach: npm 2 critical / 30 high, pip-audit | `todo` |
+| 047 | [2026-12-21--047--test-coverage-gaps-and-cleanup.md](2026-12-21--047--test-coverage-gaps-and-cleanup.md) | Luki w testach (routery auth/admin/2FA, interceptory) + martwy moduł stats, mypy | `todo` |
 
 When adding a new issue: pick next `NNN`, create `YYYY-MM-DD--NNN--slug.md`, add a row here.
